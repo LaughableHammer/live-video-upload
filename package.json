@@ -1,0 +1,28 @@
+{
+  "name": "live-video-upload",
+  "version": "1.0.0",
+  "description": "Record video from your browser and upload it online in real time.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LaughableHammer/live-video-upload.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/LaughableHammer/live-video-upload/issues"
+  },
+  "homepage": "https://github.com/LaughableHammer/live-video-upload#readme",
+  "dependencies": {
+    "@fastify/multipart": "^9.3.0",
+    "@fastify/static": "^9.0.0",
+    "fastify": "^5.6.2",
+    "fastify-multipart": "^5.3.1",
+    "uuid": "^13.0.0"
+  }
+}

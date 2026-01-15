@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="UTF-8">
+        <title>Video MVP</title>
+    </head>
+    <body>
+        <h2>Video Recorder MVP</h2>
+
+        <video id="preview" autoplay muted playsinline></video><br><br>
+
+        <button id="start">Start</button>
+        <button id="stop" disabled>Stop</button>
+
+        <p id="status">Idle</p>
+
+        <script>
+let mediaRecorder;
+let sessionId;
+let chunkIndex = 0;
+let uploadQueue = [];
+let uploading = false;
+let recording = false;
+
+const statusEl = document.getElementById('status');
+
+async function createSession() {
+  const res = await fetch('/api/session/create', { method: 'POST' });
+  const data = await res.json();
+  sessionId = data.sessionId;
+}
+
+async function uploadLoop() {
+  if (uploading) return;
+  uploading = true;
+
+  while (uploadQueue.length > 0 || recording) {
+    if (!navigator.onLine) {
+      statusEl.textContent = 'Offline – upload paused';
+      await new Promise(r => window.addEventListener('online', r, { once: true }));
+    }
+
+    const item = uploadQueue.shift();
+    if (!item) {
+      await new Promise(r => setTimeout(r, 300));
+      continue;
+    }
+
+    const form = new FormData();
+    form.append('chunkIndex', item.index);
+    form.append('file', item.blob);
+
+    try {
+      await fetch(`/api/session/${sessionId}/chunk`, {
+        method: 'POST',
+        body: form
+      });
+    } catch {
+      uploadQueue.unshift(item);
+      await new Promise(r => setTimeout(r, 1000));
+    }
+  }
+
+  uploading = false;
+}
+
+document.getElementById('start').onclick = async () => {
+  await createSession();
+
+  const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+  document.getElementById('preview').srcObject = stream;
+
+  mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+  recording = true;
+
+  mediaRecorder.ondataavailable = e => {
+    uploadQueue.push({ index: chunkIndex++, blob: e.data });
+    uploadLoop();
+  };
+
+  mediaRecorder.start(2000);
+  statusEl.textContent = 'Recording...';
+
+  document.getElementById('start').disabled = true;
+  document.getElementById('stop').disabled = false;
+};
+
+document.getElementById('stop').onclick = async () => {
+  recording = false;
+  mediaRecorder.stop();
+
+  while (uploadQueue.length > 0 || uploading) {
+    await new Promise(r => setTimeout(r, 500));
+  }
+
+  await fetch(`/api/session/${sessionId}/finalize`, { method: 'POST' });
+  statusEl.textContent = 'Recording complete';
+
+  document.getElementById('start').disabled = false;
+  document.getElementById('stop').disabled = true;
+};
+</script>
+    </body>
+</html>
